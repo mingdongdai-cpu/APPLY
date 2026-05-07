@@ -1,0 +1,27 @@
+{
+  "entities": {
+    "ExpenseRequest": {
+      "title": "Expense Request",
+      "description": "Details of an expense request submitted by an employee",
+      "type": "object",
+      "properties": {
+        "employeeName": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "amountCFA": { "type": "number" },
+        "amountUSD": { "type": "number" },
+        "purpose": { "type": "string" },
+        "attachments": { "type": "array", "items": { "type": "string" } },
+        "remarks": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["employeeName", "date", "amountCFA", "amountUSD", "purpose", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "expenses": {
+      "schema": "ExpenseRequest",
+      "description": "Collection of all expense requests"
+    }
+  }
+}

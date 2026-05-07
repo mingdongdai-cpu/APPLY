@@ -1,0 +1,82 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.email in [
+        'dave@tiens.local'
+      ];
+    }
+
+    function isOwner(data) {
+      return isSignedIn() && data.ownerUid == request.auth.uid;
+    }
+
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+
+    function isValidExpense(data) {
+      return data.employeeName is string &&
+             data.ownerUid is string &&
+             data.ownerEmail is string &&
+             data.employeeFullName is string &&
+             data.employeeId is string &&
+             data.branch is string &&
+             data.date is string &&
+             data.paymentDate is string &&
+             data.amountCFA is number &&
+             data.amountUSD is number &&
+             data.background is string &&
+             data.goal is string &&
+             data.category is string &&
+             data.purpose is string &&
+             data.status in ['pending', 'approved', 'rejected'] &&
+             data.createdAt is timestamp;
+    }
+
+    function isOwnerCreate(data) {
+      return isOwner(data) &&
+             data.ownerEmail == request.auth.token.email &&
+             data.status == 'pending';
+    }
+
+    function isAdminStatusUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'adminRemarks']) &&
+             request.resource.data.status in ['pending', 'approved', 'rejected'];
+    }
+
+    function isValidUserProfile(data) {
+      return data.uid is string &&
+             data.email is string &&
+             data.username is string &&
+             data.fullName is string &&
+             data.employeeId is string &&
+             data.role in ['employee', 'admin'];
+    }
+
+    match /expenses/{expenseId} {
+      allow read: if isSignedIn() && (isOwner(existing()) || isAdmin());
+      allow create: if isValidExpense(incoming()) && isOwnerCreate(incoming());
+      allow update: if isValidExpense(incoming()) && isAdmin() && isAdminStatusUpdate();
+      allow delete: if false;
+    }
+
+    match /users/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if isSignedIn() &&
+                    request.auth.uid == uid &&
+                    isValidUserProfile(incoming()) &&
+                    incoming().uid == request.auth.uid &&
+                    incoming().email == request.auth.token.email &&
+                    incoming().role == 'employee';
+      allow update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,590 @@
+@import "tailwindcss";
+
+@theme {
+  --color-dark-bg: #000000;
+  --color-dark-sidebar: #111113;
+  --color-dark-surface: #1d1d1f;
+  --color-dark-input: #101012;
+  --color-dark-border: rgba(255, 255, 255, 0.12);
+  --color-dark-text: #f5f5f7;
+  --color-dark-text-muted: rgba(245, 245, 247, 0.62);
+  
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-dark-bg text-dark-text antialiased min-h-screen text-[15px];
+    letter-spacing: -0.2px;
+  }
+
+  ::selection {
+    background: rgba(0, 113, 227, 0.28);
+    color: #ffffff;
+  }
+}
+
+@layer components {
+  .glass {
+    background: rgba(17, 17, 19, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+  }
+
+  .card {
+    @apply bg-dark-surface border border-dark-border rounded-[10px];
+    box-shadow: rgba(0, 0, 0, 0.45) 3px 5px 30px 0px;
+  }
+
+  .glass-card {
+    @apply bg-dark-surface border border-dark-border rounded-[12px];
+    box-shadow: rgba(0, 0, 0, 0.45) 3px 5px 30px 0px;
+  }
+  
+  .input-field {
+    @apply bg-dark-input border border-dark-border text-dark-text rounded-[10px] px-4 py-3 outline-none transition-all;
+    letter-spacing: -0.2px;
+  }
+
+  .input-field:focus {
+    border-color: #0071e3;
+    box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.24);
+  }
+  
+  .btn-primary {
+    @apply text-white py-3 px-6 rounded-full transition-all disabled:opacity-50 disabled:cursor-not-allowed;
+    background: #0071e3;
+    font-weight: 500;
+    letter-spacing: -0.2px;
+    box-shadow: none;
+  }
+
+  .btn-primary:hover {
+    background: #2997ff;
+  }
+
+  .status-badge {
+    @apply px-3 py-1 rounded-full text-[11px] font-semibold uppercase border;
+    letter-spacing: 0.2px;
+  }
+
+  .active-menu-item {
+    color: #f5f5f7;
+    background: rgba(0, 113, 227, 0.2);
+    border: 1px solid rgba(41, 151, 255, 0.38);
+  }
+
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 10px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: #111113;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: #3a3a3c;
+    border-radius: 980px;
+  }
+}
+
+.apple-ui h1,
+.apple-ui h2,
+.apple-ui h3 {
+  letter-spacing: -0.28px;
+}
+
+.apple-ui .bg-dark-sidebar {
+  background: rgba(17, 17, 19, 0.72) !important;
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+
+.apple-ui .bg-dark-surface {
+  background-color: #1d1d1f !important;
+}
+
+.apple-ui .bg-dark-input {
+  background-color: #101012 !important;
+}
+
+.apple-ui .text-dark-text-muted {
+  color: rgba(245, 245, 247, 0.62) !important;
+}
+
+.apple-ui .text-blue-400 {
+  color: #2997ff !important;
+}
+
+.apple-ui .text-blue-500 {
+  color: #2997ff !important;
+}
+
+.apple-ui .bg-blue-600 {
+  background-color: #0071e3 !important;
+}
+
+.apple-ui .hover\:bg-blue-500:hover {
+  background-color: #2997ff !important;
+}
+
+.apple-ui .border-dark-border {
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+.apple-ui .shadow-2xl,
+.apple-ui .shadow-xl {
+  box-shadow: rgba(0, 0, 0, 0.45) 3px 5px 30px 0px !important;
+}
+
+.apple-ui .rounded-3xl {
+  border-radius: 12px !important;
+}
+
+.apple-ui .rounded-2xl {
+  border-radius: 10px !important;
+}
+
+.apple-ui .tracking-\[0\.3em\],
+.apple-ui .tracking-\[0\.2em\],
+.apple-ui .tracking-widest,
+.apple-ui .uppercase {
+  letter-spacing: 0.01em !important;
+  text-transform: none !important;
+}
+
+.apple-ui input[type="date"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  filter: invert(94%) sepia(3%) saturate(293%) hue-rotate(183deg) brightness(106%) contrast(94%);
+}
+
+.apple-ui a,
+.apple-ui button {
+  transition-duration: 160ms !important;
+}
+
+.apple-ui a:focus-visible,
+.apple-ui button:focus-visible,
+.apple-ui input:focus-visible,
+.apple-ui textarea:focus-visible,
+.apple-ui select:focus-visible {
+  outline: 2px solid #0071e3;
+  outline-offset: 2px;
+}
+
+.apple-ui .glass-card,
+.apple-ui .card,
+.apple-ui .input-field,
+.apple-ui .btn-primary {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif !important;
+}
+
+.apple-ui .btn-primary,
+.apple-ui .rounded-full {
+  border-radius: 980px !important;
+}
+
+.apple-ui .apple-form-backdrop {
+  background: rgba(0, 0, 0, 0.84) !important;
+}
+
+.apple-ui .apple-form-modal {
+  background: #1d1d1f !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 12px !important;
+}
+
+.apple-ui .apple-form-header {
+  background: #111113 !important;
+}
+
+.apple-ui .apple-form-header h3 {
+  color: #f5f5f7 !important;
+  font-size: 24px !important;
+  font-weight: 650 !important;
+  letter-spacing: -0.3px !important;
+}
+
+.apple-ui .apple-form-header p {
+  color: rgba(245, 245, 247, 0.78) !important;
+  opacity: 1 !important;
+  font-size: 12px !important;
+}
+
+.apple-ui .apple-form-grid {
+  background: rgba(255, 255, 255, 0.12) !important;
+  border-radius: 12px !important;
+}
+
+.apple-ui .apple-form-grid > div {
+  background: #1d1d1f !important;
+}
+
+.apple-ui .apple-form-grid label {
+  color: rgba(245, 245, 247, 0.88) !important;
+  opacity: 1 !important;
+  font-size: 13px !important;
+  font-weight: 620 !important;
+  letter-spacing: -0.08px !important;
+}
+
+.apple-ui .apple-form-grid label.text-blue-400 {
+  color: #58acff !important;
+}
+
+.apple-ui .apple-form-grid input,
+.apple-ui .apple-form-grid textarea,
+.apple-ui .apple-form-grid select {
+  border-radius: 10px !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  background: #101012 !important;
+  color: #f5f5f7 !important;
+  font-size: 16px !important;
+  font-weight: 550 !important;
+  letter-spacing: -0.18px !important;
+}
+
+.apple-ui .apple-form-grid input[readonly] {
+  color: #ffffff !important;
+  font-weight: 640 !important;
+}
+
+.apple-ui .apple-form-grid ::placeholder {
+  color: rgba(245, 245, 247, 0.5) !important;
+  opacity: 1 !important;
+}
+
+.apple-ui .apple-secondary-btn {
+  border-radius: 980px !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+  background: #2a2a2d !important;
+  color: #f5f5f7 !important;
+}
+
+.apple-ui .apple-secondary-btn:hover {
+  background: #333336 !important;
+}
+
+.apple-ui .apple-review-card {
+  border-radius: 12px !important;
+}
+
+.apple-ui .apple-review-card-header {
+  background: #1d1d1f;
+}
+
+.apple-ui .apple-review-card-body {
+  background: #111113 !important;
+}
+
+.apple-ui .apple-review-strip {
+  background: #1a1a1c !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+.apple-ui .apple-review-action {
+  border-radius: 980px !important;
+  background: #0071e3 !important;
+}
+
+.apple-ui .apple-review-action:hover {
+  background: #2997ff !important;
+}
+
+.apple-ui .apple-review-action-reject {
+  background: transparent !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  color: #f5f5f7 !important;
+}
+
+.apple-ui .apple-review-action-reject:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+.apple-ui .apple-review-result {
+  border-width: 1px !important;
+  box-shadow: none !important;
+}
+
+.apple-ui.reference-shell {
+  background:
+    radial-gradient(1200px 700px at 82% 6%, rgba(40, 110, 255, 0.32), rgba(0, 0, 0, 0) 50%),
+    radial-gradient(900px 600px at 20% 85%, rgba(16, 66, 200, 0.2), rgba(0, 0, 0, 0) 55%),
+    #030712;
+}
+
+.apple-ui .reference-sidebar {
+  background:
+    linear-gradient(180deg, rgba(7, 18, 46, 0.9), rgba(3, 9, 25, 0.96)),
+    #040b1f !important;
+  border-right: 1px solid rgba(78, 122, 255, 0.28) !important;
+}
+
+.apple-ui .reference-profile-card {
+  border: 1px solid rgba(96, 132, 255, 0.28);
+  border-radius: 16px;
+  padding: 14px;
+  background: linear-gradient(160deg, rgba(36, 64, 140, 0.25), rgba(13, 23, 52, 0.12));
+}
+
+.apple-ui .reference-menu-btn {
+  background: linear-gradient(180deg, rgba(40, 84, 210, 0.48), rgba(22, 54, 151, 0.35));
+  border: 1px solid rgba(87, 128, 255, 0.6) !important;
+  box-shadow: inset 0 1px 0 rgba(163, 192, 255, 0.18);
+}
+
+.apple-ui .reference-lang-switch {
+  border-radius: 18px;
+  border: 1px solid rgba(87, 128, 255, 0.38) !important;
+  background: rgba(9, 22, 52, 0.45) !important;
+}
+
+.apple-ui .reference-logout-btn {
+  border: 1px solid rgba(255, 84, 110, 0.38);
+  border-radius: 14px;
+  background: rgba(34, 10, 20, 0.35);
+}
+
+.apple-ui .reference-main {
+  position: relative;
+  max-width: none;
+  overflow-x: hidden;
+  background:
+    radial-gradient(circle at 70% 0%, rgba(41, 127, 255, 0.25), rgba(0, 0, 0, 0) 36%),
+    linear-gradient(180deg, rgba(8, 25, 63, 0.45), rgba(4, 10, 28, 0.2));
+  border-left: 1px solid rgba(74, 110, 221, 0.2);
+  padding: 34px 42px !important;
+}
+
+.apple-ui .reference-main::before {
+  content: "";
+  position: absolute;
+  top: -120px;
+  right: -120px;
+  width: 620px;
+  height: 420px;
+  background:
+    repeating-radial-gradient(
+      circle at 38% 15%,
+      rgba(132, 170, 255, 0.38) 0px,
+      rgba(132, 170, 255, 0.38) 1px,
+      transparent 1px,
+      transparent 42px
+    );
+  opacity: 0.2;
+  pointer-events: none;
+  animation: referenceOrbitDrift 26s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+.apple-ui .reference-main::after {
+  content: "";
+  position: absolute;
+  top: -80px;
+  right: -60px;
+  width: 520px;
+  height: 360px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 42% 22%, rgba(116, 163, 255, 0.28), rgba(116, 163, 255, 0) 62%);
+  opacity: 0.34;
+  filter: blur(0.5px);
+  animation: referenceAuraPulse 14s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes referenceOrbitDrift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+    opacity: 0.16;
+  }
+  50% {
+    transform: translate3d(-12px, 8px, 0) scale(1.03) rotate(-1.2deg);
+    opacity: 0.24;
+  }
+  100% {
+    transform: translate3d(-24px, 14px, 0) scale(1.06) rotate(-2.4deg);
+    opacity: 0.2;
+  }
+}
+
+@keyframes referenceAuraPulse {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.24;
+  }
+  50% {
+    transform: translate3d(-10px, 12px, 0) scale(1.08);
+    opacity: 0.42;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .apple-ui .reference-main::before,
+  .apple-ui .reference-main::after {
+    animation: none;
+  }
+}
+
+.apple-ui .reference-page-header {
+  position: relative;
+  padding-left: 20px;
+  margin-bottom: 30px !important;
+}
+
+.apple-ui .reference-page-header::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 2px;
+  width: 5px;
+  height: 62px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #4f94ff, rgba(79, 148, 255, 0));
+  box-shadow: 0 0 24px rgba(79, 148, 255, 0.45);
+}
+
+.apple-ui .reference-page-title {
+  font-size: 38px;
+  font-weight: 720;
+  letter-spacing: -0.45px;
+  margin-bottom: 2px;
+}
+
+.apple-ui .reference-admin-toolbar {
+  border-radius: 20px !important;
+  border: 1px solid rgba(87, 128, 255, 0.34) !important;
+  background:
+    linear-gradient(140deg, rgba(13, 34, 83, 0.75), rgba(5, 17, 49, 0.72)),
+    #071631 !important;
+  box-shadow:
+    0 16px 46px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(139, 174, 255, 0.2) !important;
+  padding: 20px 22px !important;
+}
+
+.apple-ui .reference-toolbar-left {
+  gap: 18px;
+}
+
+.apple-ui .reference-pending-chip {
+  border-radius: 16px;
+  padding: 10px 14px;
+  background: rgba(8, 24, 67, 0.48);
+  border: 1px solid rgba(87, 128, 255, 0.24);
+}
+
+.apple-ui .reference-pending-icon {
+  background: linear-gradient(170deg, rgba(255, 197, 65, 0.2), rgba(246, 159, 14, 0.1)) !important;
+  border: 1px solid rgba(255, 201, 66, 0.5) !important;
+}
+
+.apple-ui .reference-pending-title {
+  font-size: 34px;
+  font-weight: 720;
+  letter-spacing: -0.4px;
+}
+
+.apple-ui .reference-toolbar-tools {
+  border-left: 1px solid rgba(101, 135, 238, 0.3);
+  padding-left: 18px;
+}
+
+.apple-ui .reference-count-pill {
+  border: 1px solid rgba(99, 138, 255, 0.42) !important;
+  background: rgba(8, 23, 58, 0.5) !important;
+}
+
+.apple-ui .reference-export-btn {
+  border: 1px solid rgba(99, 138, 255, 0.36);
+  background: rgba(9, 24, 58, 0.48) !important;
+}
+
+.apple-ui .reference-primary-cta {
+  min-width: 196px;
+  border-radius: 16px !important;
+  border: 1px solid rgba(133, 166, 255, 0.6);
+  background: linear-gradient(145deg, #4f94ff, #2f66f6) !important;
+  box-shadow:
+    0 10px 24px rgba(36, 95, 255, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32) !important;
+  padding: 14px 30px !important;
+}
+
+.apple-ui .reference-empty-card {
+  border-radius: 20px !important;
+  border: 1px solid rgba(89, 126, 236, 0.38) !important;
+  background:
+    linear-gradient(140deg, rgba(12, 30, 78, 0.7), rgba(9, 21, 57, 0.8)),
+    #081938 !important;
+  min-height: 420px;
+  padding: 42px 28px !important;
+}
+
+.apple-ui .reference-empty-content h3 {
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.42px;
+}
+
+.apple-ui .reference-empty-content p {
+  color: rgba(202, 220, 255, 0.72) !important;
+  font-size: 16px;
+}
+
+.apple-ui .reference-empty-icon {
+  width: 128px;
+  height: 128px;
+  border-radius: 24px !important;
+  border: 1px solid rgba(122, 158, 255, 0.35) !important;
+  background: linear-gradient(160deg, rgba(36, 72, 176, 0.35), rgba(21, 38, 91, 0.25));
+}
+
+.apple-ui .reference-empty-icon svg {
+  width: 54px !important;
+  height: 54px !important;
+  color: rgba(191, 214, 255, 0.85) !important;
+}
+
+@media (max-width: 768px) {
+  .apple-ui .md\:hidden.glass-card {
+    border: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 0 !important;
+  }
+
+  .apple-ui .reference-page-header {
+    padding-left: 14px;
+  }
+
+  .apple-ui .reference-page-title {
+    font-size: 30px;
+  }
+
+  .apple-ui .reference-page-header::before {
+    height: 48px;
+  }
+
+  .apple-ui .reference-pending-title {
+    font-size: 28px;
+  }
+
+  .apple-ui .reference-empty-card {
+    min-height: 360px;
+    padding: 28px 18px !important;
+  }
+
+  .apple-ui .reference-empty-content h3 {
+    font-size: 26px;
+  }
+
+  .apple-ui .reference-empty-content p {
+    font-size: 14px;
+  }
+
+  .apple-ui .reference-main {
+    padding: 22px 16px !important;
+  }
+}
