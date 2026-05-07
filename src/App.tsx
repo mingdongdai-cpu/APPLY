@@ -30,6 +30,8 @@ import {
   CheckCircle2, 
   XCircle, 
   Clock, 
+  CalendarDays,
+  Pencil,
   ChevronDown, 
   Download
 } from 'lucide-react';
@@ -61,6 +63,8 @@ interface UserProfileDoc {
   employeeId: string;
   role: UserRole;
 }
+
+type AdminMenuView = 'pending' | 'history';
 
 const USER_DIRECTORY: UserDirectoryEntry[] = [
   { 
@@ -121,6 +125,31 @@ const isValidUserProfileDoc = (value: unknown): value is UserProfileDoc => {
   );
 };
 
+const getExpenseDateTimestamp = (expenseDate: string) => {
+  if (!expenseDate) return 0;
+  const timestamp = Date.parse(`${expenseDate}T00:00:00`);
+  return Number.isNaN(timestamp) ? 0 : timestamp;
+};
+
+const getExpenseCreatedAtSeconds = (expense: ExpenseRequest) => {
+  const createdAt = expense.createdAt;
+  if (createdAt && typeof createdAt === 'object' && 'seconds' in createdAt) {
+    const seconds = (createdAt as { seconds?: unknown }).seconds;
+    if (typeof seconds === 'number') {
+      return seconds;
+    }
+  }
+  return 0;
+};
+
+const sortExpensesByDateDesc = (left: ExpenseRequest, right: ExpenseRequest) => {
+  const dateDiff = getExpenseDateTimestamp(right.date) - getExpenseDateTimestamp(left.date);
+  if (dateDiff !== 0) {
+    return dateDiff;
+  }
+  return getExpenseCreatedAtSeconds(right) - getExpenseCreatedAtSeconds(left);
+};
+
 const getAuthErrorMessage = (errorCode: string, lang: Language) => {
   if (lang === 'fr') {
     if (errorCode === 'auth/invalid-credential' || errorCode === 'auth/wrong-password' || errorCode === 'auth/user-not-found') {
@@ -149,6 +178,7 @@ const getAuthErrorMessage = (errorCode: string, lang: Language) => {
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [adminView, setAdminView] = useState<AdminMenuView>('pending');
   const [lang, setLang] = useState<Language>('fr');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -216,6 +246,10 @@ export default function App() {
 
     return () => unsubscribe();
   }, []);
+
+  useEffect(() => {
+    setAdminView('pending');
+  }, [currentUser?.uid]);
 
   const resetPasswordPanel = () => {
     setShowPasswordPanel(false);
@@ -749,12 +783,35 @@ export default function App() {
           {/* Navigation Menu */}
           <nav className="space-y-2 pt-4">
             <div className="text-[10px] text-dark-text-muted uppercase font-bold tracking-[0.15em] opacity-40 px-2 mb-4">MENU</div>
-            <button className="reference-menu-btn w-full text-left px-5 py-3.5 rounded-xl active-menu-item font-bold flex items-center gap-4 transition-all duration-300 group">
-              <div className="p-1.5 bg-blue-600/30 rounded-lg group-hover:bg-blue-600/50 transition-colors">
-                <Clock className="w-4 h-4 text-blue-400" />
-              </div>
-              <span className="text-sm">{currentUser.role === 'admin' ? t.pending : t.submitRequest}</span>
-            </button>
+            {currentUser.role === 'admin' ? (
+              <>
+                <button
+                  onClick={() => setAdminView('pending')}
+                  className={`reference-menu-btn w-full text-left px-5 py-3.5 rounded-xl font-bold flex items-center gap-4 transition-all duration-300 group ${adminView === 'pending' ? 'active-menu-item' : 'text-dark-text-muted hover:text-white hover:bg-blue-600/10 border border-transparent'}`}
+                >
+                  <div className="p-1.5 bg-blue-600/30 rounded-lg group-hover:bg-blue-600/50 transition-colors">
+                    <Clock className="w-4 h-4 text-blue-400" />
+                  </div>
+                  <span className="text-sm">{t.pending}</span>
+                </button>
+                <button
+                  onClick={() => setAdminView('history')}
+                  className={`reference-menu-btn w-full text-left px-5 py-3.5 rounded-xl font-bold flex items-center gap-4 transition-all duration-300 group ${adminView === 'history' ? 'active-menu-item' : 'text-dark-text-muted hover:text-white hover:bg-blue-600/10 border border-transparent'}`}
+                >
+                  <div className="p-1.5 bg-blue-600/30 rounded-lg group-hover:bg-blue-600/50 transition-colors">
+                    <CheckCircle2 className="w-4 h-4 text-blue-400" />
+                  </div>
+                  <span className="text-sm">{lang === 'fr' ? 'Historique des audits' : '历史审核'}</span>
+                </button>
+              </>
+            ) : (
+              <button className="reference-menu-btn w-full text-left px-5 py-3.5 rounded-xl active-menu-item font-bold flex items-center gap-4 transition-all duration-300 group">
+                <div className="p-1.5 bg-blue-600/30 rounded-lg group-hover:bg-blue-600/50 transition-colors">
+                  <Clock className="w-4 h-4 text-blue-400" />
+                </div>
+                <span className="text-sm">{t.submitRequest}</span>
+              </button>
+            )}
           </nav>
         </div>
 
@@ -811,7 +868,7 @@ export default function App() {
           <p className="text-dark-text-muted text-base font-medium opacity-60">{lang === 'fr' ? 'Gérez vos demandes de remboursement.' : '管理你的费用申请'}</p>
         </div>
         {currentUser.role === 'admin' ? (
-          <AdminDashboard currentUser={currentUser} lang={lang} />
+          <AdminDashboard currentUser={currentUser} lang={lang} view={adminView} />
         ) : (
           <EmployeeDashboard currentUser={currentUser} lang={lang} />
         )}
@@ -823,6 +880,7 @@ export default function App() {
 function EmployeeDashboard({ currentUser, lang }: { currentUser: User, lang: Language }) {
   const [activeTab, setActiveTab] = useState<'pending' | 'processed'>('pending');
   const [showForm, setShowForm] = useState(false);
+  const [editingExpense, setEditingExpense] = useState<ExpenseRequest | null>(null);
   const [expenses, setExpenses] = useState<ExpenseRequest[]>([]);
   const t = TRANSLATIONS[lang];
 
@@ -834,11 +892,7 @@ function EmployeeDashboard({ currentUser, lang }: { currentUser: User, lang: Lan
     
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ExpenseRequest));
-      const sorted = data.sort((a, b) => {
-        const left = 'seconds' in a.createdAt ? a.createdAt.seconds : 0;
-        const right = 'seconds' in b.createdAt ? b.createdAt.seconds : 0;
-        return right - left;
-      });
+      const sorted = data.sort(sortExpensesByDateDesc);
       setExpenses(sorted);
     });
 
@@ -875,7 +929,10 @@ function EmployeeDashboard({ currentUser, lang }: { currentUser: User, lang: Lan
           type="button"
           whileHover={{ scale: 1.02, y: -2 }}
           whileTap={{ scale: 0.98 }}
-          onClick={() => setShowForm(true)}
+          onClick={() => {
+            setEditingExpense(null);
+            setShowForm(true);
+          }}
           className="relative z-10 w-full md:w-auto flex items-center justify-center gap-4 px-10 py-4.5 bg-blue-600 text-white rounded-2xl shadow-2xl shadow-blue-600/30 hover:bg-blue-500 transition-all font-black text-xs tracking-[0.2em] uppercase"
         >
           <PlusCircle className="w-5 h-5" />
@@ -887,7 +944,11 @@ function EmployeeDashboard({ currentUser, lang }: { currentUser: User, lang: Lan
         {showForm && (
           <ExpenseForm 
             currentUser={currentUser} 
-            onClose={() => setShowForm(false)} 
+            initialExpense={editingExpense ?? undefined}
+            onClose={() => {
+              setShowForm(false);
+              setEditingExpense(null);
+            }} 
             lang={lang} 
           />
         )}
@@ -914,7 +975,16 @@ function EmployeeDashboard({ currentUser, lang }: { currentUser: User, lang: Lan
         ) : (
           <div className="w-full grid gap-6 self-start">
             {filteredExpenses.map((expense) => (
-              <ExpenseCard key={expense.id} expense={expense} lang={lang} isEmployee />
+              <ExpenseCard
+                key={expense.id}
+                expense={expense}
+                lang={lang}
+                isEmployee
+                onEditResubmit={(targetExpense) => {
+                  setEditingExpense(targetExpense);
+                  setShowForm(true);
+                }}
+              />
             ))}
           </div>
         )}
@@ -923,32 +993,31 @@ function EmployeeDashboard({ currentUser, lang }: { currentUser: User, lang: Lan
   );
 }
 
-function AdminDashboard({ currentUser, lang }: { currentUser: User, lang: Language }) {
+function AdminDashboard({ currentUser, lang, view }: { currentUser: User, lang: Language, view: AdminMenuView }) {
   const [expenses, setExpenses] = useState<ExpenseRequest[]>([]);
   const [showForm, setShowForm] = useState(false);
   const t = TRANSLATIONS[lang];
 
   useEffect(() => {
-    const q = query(
-      collection(db, 'expenses'),
-      where('status', '==', 'pending')
-    );
-    
+    const q = query(collection(db, 'expenses'));
+
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ExpenseRequest));
-      const sorted = data.sort((a, b) => {
-        const left = 'seconds' in a.createdAt ? a.createdAt.seconds : 0;
-        const right = 'seconds' in b.createdAt ? b.createdAt.seconds : 0;
-        return right - left;
-      });
+      const sorted = data.sort(sortExpensesByDateDesc);
       setExpenses(sorted);
     });
 
     return () => unsubscribe();
   }, []);
 
+  const pendingExpenses = useMemo(() => expenses.filter((expense) => expense.status === 'pending'), [expenses]);
+  const historyExpenses = useMemo(() => expenses.filter((expense) => expense.status !== 'pending'), [expenses]);
+  const approvedCount = useMemo(() => historyExpenses.filter((expense) => expense.status === 'approved').length, [historyExpenses]);
+  const rejectedCount = useMemo(() => historyExpenses.filter((expense) => expense.status === 'rejected').length, [historyExpenses]);
+  const visibleExpenses = view === 'pending' ? pendingExpenses : historyExpenses;
+
   const exportToExcel = () => {
-    if (expenses.length === 0) return;
+    if (visibleExpenses.length === 0) return;
 
     const columns = [
       { key: 'branch', label: t.branch, width: 22 },
@@ -969,7 +1038,7 @@ function AdminDashboard({ currentUser, lang }: { currentUser: User, lang: Langua
       { key: 'remarks', label: t.remarks, width: 28 }
     ] as const;
 
-    const rows = expenses.map((e) => ({
+    const rows = visibleExpenses.map((e) => ({
       branch: e.branch,
       employeeId: e.employeeId,
       employeeFullName: e.employeeFullName,
@@ -989,7 +1058,9 @@ function AdminDashboard({ currentUser, lang }: { currentUser: User, lang: Langua
     }));
 
     const exportDate = new Date().toISOString().split('T')[0];
-    const title = lang === 'fr' ? 'Audit des demandes de remboursement' : '费用报销审核明细';
+    const title = view === 'pending'
+      ? (lang === 'fr' ? 'Demandes en attente d\'approbation' : '待审核报销明细')
+      : (lang === 'fr' ? 'Historique des décisions d\'audit' : '历史审核明细');
     const generatedAt = lang === 'fr' ? `Date d'export: ${exportDate}` : `导出日期: ${exportDate}`;
 
     const header = columns.map((col) => col.label);
@@ -1041,27 +1112,41 @@ function AdminDashboard({ currentUser, lang }: { currentUser: User, lang: Langua
         <div className="reference-toolbar-left flex flex-col sm:flex-row items-start sm:items-center gap-5 flex-1">
           <div className="reference-pending-chip flex items-center gap-5">
             <div className="reference-pending-icon w-11 h-11 bg-amber-500/10 border border-amber-500/20 rounded-xl flex items-center justify-center shadow-lg shadow-amber-900/5">
-              <Clock className="w-5 h-5 text-amber-500" />
+              {view === 'pending' ? (
+                <Clock className="w-5 h-5 text-amber-500" />
+              ) : (
+                <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+              )}
             </div>
             <h2 className="reference-pending-title text-2xl font-bold text-white tracking-tight">
-              {t.pending}
+              {view === 'pending' ? t.pending : (lang === 'fr' ? 'Historique des audits' : '历史审核')}
             </h2>
           </div>
           <div className="reference-toolbar-tools flex items-center gap-4">
             <div className="reference-count-pill bg-dark-input/50 border border-dark-border px-5 py-2 rounded-full shadow-inner">
               <span className="text-amber-500 font-bold text-xs tracking-widest flex items-center gap-2">
                 <span className="w-1.5 h-1.5 bg-amber-500 rounded-full animate-pulse shadow-[0_0_8px_rgba(245,158,11,1)]"></span>
-                {expenses.length} {lang === 'fr' ? 'DEMANDES' : '申请'}
+                {visibleExpenses.length} {lang === 'fr' ? 'DEMANDES' : '申请'}
               </span>
             </div>
+            {view === 'history' && (
+              <div className="reference-count-pill bg-dark-input/50 border border-dark-border px-5 py-2 rounded-full shadow-inner">
+                <span className="text-emerald-400 font-bold text-xs tracking-widest">{lang === 'fr' ? 'APPROUVÉ' : '通过'} {approvedCount}</span>
+              </div>
+            )}
+            {view === 'history' && (
+              <div className="reference-count-pill bg-dark-input/50 border border-dark-border px-5 py-2 rounded-full shadow-inner">
+                <span className="text-rose-400 font-bold text-xs tracking-widest">{lang === 'fr' ? 'REJETÉ' : '驳回'} {rejectedCount}</span>
+              </div>
+            )}
             
             <motion.button
-              whileHover={expenses.length > 0 ? { scale: 1.05 } : {}}
-              whileTap={expenses.length > 0 ? { scale: 0.95 } : {}}
+              whileHover={visibleExpenses.length > 0 ? { scale: 1.05 } : {}}
+              whileTap={visibleExpenses.length > 0 ? { scale: 0.95 } : {}}
               onClick={exportToExcel}
-              disabled={expenses.length === 0}
+              disabled={visibleExpenses.length === 0}
               className={`reference-export-btn flex items-center gap-2 px-5 py-2.5 rounded-full text-[10px] font-black uppercase tracking-widest transition-all shadow-lg ${
-                expenses.length > 0 
+                visibleExpenses.length > 0 
                 ? "bg-emerald-600 text-white shadow-emerald-900/20 hover:bg-emerald-500 cursor-pointer" 
                 : "bg-dark-input text-dark-text-muted border border-white/5 opacity-50 cursor-not-allowed"
               }`}
@@ -1097,7 +1182,7 @@ function AdminDashboard({ currentUser, lang }: { currentUser: User, lang: Langua
       <div className="reference-empty-card glass-card min-h-[500px] flex items-center justify-center p-12 relative overflow-hidden group">
         <div className="absolute inset-0 bg-blue-600/[0.02] opacity-0 group-hover:opacity-100 transition-opacity duration-1000 pointer-events-none" />
         
-        {expenses.length === 0 ? (
+        {visibleExpenses.length === 0 ? (
           <div className="reference-empty-content text-center space-y-6 relative max-w-sm">
             <div className="reference-empty-illus relative">
               <div className="absolute -inset-4 bg-blue-500/10 blur-3xl opacity-20 rounded-full animate-pulse" />
@@ -1108,13 +1193,15 @@ function AdminDashboard({ currentUser, lang }: { currentUser: User, lang: Langua
             <div className="space-y-2">
               <h3 className="text-xl font-bold text-white tracking-tight">{lang === 'fr' ? 'Aucune demande' : '未找到申请'}</h3>
               <p className="text-dark-text-muted text-sm leading-relaxed font-medium opacity-60">
-                {lang === 'fr' ? 'Il n\'y a aucune demande en attente d\'approbation pour le moment.' : '当前没有待审核的报销申请。'}
+                {view === 'pending'
+                  ? (lang === 'fr' ? 'Il n\'y a aucune demande en attente d\'approbation pour le moment.' : '当前没有待审核的报销申请。')
+                  : (lang === 'fr' ? 'Aucun historique d\'approbation/rejet pour le moment.' : '当前没有已通过或已驳回的记录。')}
               </p>
             </div>
           </div>
         ) : (
           <div className="w-full grid gap-6 self-start">
-            {expenses.map((expense) => (
+            {visibleExpenses.map((expense) => (
               <ExpenseCard key={expense.id} expense={expense} lang={lang} isAdmin />
             ))}
           </div>
@@ -1124,24 +1211,35 @@ function AdminDashboard({ currentUser, lang }: { currentUser: User, lang: Langua
   );
 }
 
-function ExpenseForm({ currentUser, onClose, lang }: { currentUser: User, onClose: () => void, lang: Language }) {
+function ExpenseForm({
+  currentUser,
+  onClose,
+  lang,
+  initialExpense
+}: {
+  currentUser: User,
+  onClose: () => void,
+  lang: Language,
+  initialExpense?: ExpenseRequest
+}) {
   const t = TRANSLATIONS[lang];
   const [loading, setLoading] = useState(false);
-  const [formData, setFormData] = useState({
-    branch: 'TOGO/多哥',
-    date: new Date().toISOString().split('T')[0],
-    paymentDate: '',
-    amountCFA: 0,
-    amountRMB: 0,
-    category: '',
-    background: '',
-    goal: '',
-    supplementary: '',
-    calculationBasis: '',
-    budgetSource: '',
-    costAttribution: '',
-    remarks: ''
-  });
+  const isEditingResubmit = Boolean(initialExpense?.id);
+  const [formData, setFormData] = useState(() => ({
+    branch: initialExpense?.branch ?? 'TOGO/多哥',
+    date: initialExpense?.date ?? new Date().toISOString().split('T')[0],
+    paymentDate: initialExpense?.paymentDate ?? '',
+    amountCFA: initialExpense?.amountCFA ?? 0,
+    amountRMB: initialExpense?.amountRMB ?? 0,
+    category: initialExpense?.category ?? '',
+    background: initialExpense?.background ?? '',
+    goal: initialExpense?.goal ?? '',
+    supplementary: initialExpense?.supplementary ?? '',
+    calculationBasis: initialExpense?.calculationBasis ?? '',
+    budgetSource: initialExpense?.budgetSource ?? '',
+    costAttribution: initialExpense?.costAttribution ?? '',
+    remarks: initialExpense?.remarks ?? ''
+  }));
 
   const exchangeRate = 660;
   const paymentDateInputRef = useRef<HTMLInputElement | null>(null);
@@ -1166,7 +1264,7 @@ function ExpenseForm({ currentUser, onClose, lang }: { currentUser: User, onClos
     e.preventDefault();
     setLoading(true);
     try {
-      await addDoc(collection(db, 'expenses'), {
+      const payload = {
         employeeName: currentUser.username,
         ownerUid: currentUser.uid,
         ownerEmail: currentUser.email,
@@ -1187,14 +1285,27 @@ function ExpenseForm({ currentUser, onClose, lang }: { currentUser: User, onClos
         budgetSource: formData.budgetSource,
         costAttribution: formData.costAttribution,
         remarks: formData.remarks,
-        status: 'pending',
-        createdAt: serverTimestamp()
-      });
+        status: 'pending' as ExpenseStatus
+      };
+
+      if (isEditingResubmit && initialExpense?.id) {
+        await updateDoc(doc(db, 'expenses', initialExpense.id), {
+          ...payload,
+          resubmittedAt: serverTimestamp()
+        });
+      } else {
+        await addDoc(collection(db, 'expenses'), {
+          ...payload,
+          createdAt: serverTimestamp()
+        });
+      }
+
       onClose();
     } catch (err) {
       console.error(err);
       const message = err instanceof Error ? err.message : 'Unknown error';
-      alert(`提交失败: ${message}`);
+      const title = isEditingResubmit ? '重新提交失败' : '提交失败';
+      alert(`${title}: ${message}`);
     } finally {
       setLoading(false);
     }
@@ -1215,7 +1326,9 @@ function ExpenseForm({ currentUser, onClose, lang }: { currentUser: User, onClos
       >
         <div className="px-8 py-5 border-b border-white/5 flex items-center justify-between bg-white/5 apple-form-header">
           <div className="flex flex-col">
-            <h3 className="font-bold text-white text-xl tracking-tight leading-none">{t.submitRequest}</h3>
+            <h3 className="font-bold text-white text-xl tracking-tight leading-none">
+              {isEditingResubmit ? (lang === 'fr' ? 'Modifier et resoumettre' : '编辑并重新提交') : t.submitRequest}
+            </h3>
             <p className="text-[10px] text-dark-text-muted uppercase mt-2 tracking-widest font-black opacity-40">Afrique Région TOGO / 非洲区域TOGO分公司费用申请</p>
           </div>
           <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-full transition-colors group">
@@ -1396,7 +1509,9 @@ function ExpenseForm({ currentUser, onClose, lang }: { currentUser: User, onClos
               className="flex-1 btn-primary py-5 shadow-blue-600/40 text-xs uppercase tracking-[0.3em] font-black disabled:opacity-50 relative overflow-hidden group"
             >
               <div className="absolute inset-0 bg-white/10 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
-              <span className="relative z-10">{loading ? 'Processing...' : t.submit}</span>
+              <span className="relative z-10">
+                {loading ? 'Processing...' : (isEditingResubmit ? (lang === 'fr' ? 'Resoumettre' : '重新提交') : t.submit)}
+              </span>
             </button>
             <button 
               type="button"
@@ -1417,9 +1532,10 @@ interface ExpenseCardProps {
   lang: Language;
   isAdmin?: boolean;
   isEmployee?: boolean;
+  onEditResubmit?: (expense: ExpenseRequest) => void;
 }
 
-const ExpenseCard: React.FC<ExpenseCardProps> = ({ expense, lang, isAdmin, isEmployee }) => {
+const ExpenseCard: React.FC<ExpenseCardProps> = ({ expense, lang, isAdmin, isEmployee, onEditResubmit }) => {
   const [expanded, setExpanded] = useState(false);
   const t = TRANSLATIONS[lang];
 
@@ -1471,7 +1587,13 @@ const ExpenseCard: React.FC<ExpenseCardProps> = ({ expense, lang, isAdmin, isEmp
               )}
               <p className="font-semibold text-white text-base tracking-tight">{expense.employeeFullName}</p>
             </div>
-            <p className="text-sm font-medium text-dark-text-muted group-hover:text-dark-text transition-colors truncate max-w-[180px] md:max-w-md">{expense.goal}</p>
+            <div className="flex items-center gap-4 text-sm text-dark-text-muted group-hover:text-dark-text transition-colors">
+              <span className="inline-flex items-center gap-1.5 font-semibold">
+                <CalendarDays className="w-3.5 h-3.5 text-blue-300/70" />
+                {expense.date}
+              </span>
+              <p className="truncate max-w-[120px] md:max-w-md">{expense.goal}</p>
+            </div>
           </div>
         </div>
 
@@ -1644,6 +1766,20 @@ const ExpenseCard: React.FC<ExpenseCardProps> = ({ expense, lang, isAdmin, isEmp
                   <div className="text-xs font-mono font-black opacity-40 select-all p-2 bg-black/20 rounded border border-white/5">
                     ID_TOKEN_{expense.id?.slice(0, 12).toUpperCase()}
                   </div>
+                </div>
+              )}
+
+              {isEmployee && expense.status === 'rejected' && onEditResubmit && (
+                <div className="pt-5">
+                  <motion.button
+                    whileHover={{ scale: 1.01 }}
+                    whileTap={{ scale: 0.99 }}
+                    onClick={() => onEditResubmit(expense)}
+                    className="w-full py-4 rounded-2xl border border-blue-400/35 bg-blue-600/20 text-blue-100 font-semibold transition-all hover:bg-blue-600/35 flex items-center justify-center gap-3"
+                  >
+                    <Pencil className="w-4 h-4" />
+                    {lang === 'fr' ? 'Modifier et resoumettre' : '编辑并重新提交'}
+                  </motion.button>
                 </div>
               )}
             </div>

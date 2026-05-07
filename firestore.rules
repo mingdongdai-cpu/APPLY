@@ -48,6 +48,34 @@ service cloud.firestore {
              request.resource.data.status in ['pending', 'approved', 'rejected'];
     }
 
+    function isOwnerResubmitUpdate() {
+      return isOwner(existing()) &&
+             existing().status == 'rejected' &&
+             incoming().status == 'pending' &&
+             incoming().ownerUid == existing().ownerUid &&
+             incoming().ownerEmail == existing().ownerEmail &&
+             incoming().createdAt == existing().createdAt &&
+             request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+               'branch',
+               'date',
+               'paymentDate',
+               'amountCFA',
+               'amountUSD',
+               'amountRMB',
+               'category',
+               'background',
+               'goal',
+               'purpose',
+               'supplementary',
+               'calculationBasis',
+               'budgetSource',
+               'costAttribution',
+               'remarks',
+               'status',
+               'resubmittedAt'
+             ]);
+    }
+
     function isValidUserProfile(data) {
       return data.uid is string &&
              data.email is string &&
@@ -60,7 +88,7 @@ service cloud.firestore {
     match /expenses/{expenseId} {
       allow read: if isSignedIn() && (isOwner(existing()) || isAdmin());
       allow create: if isValidExpense(incoming()) && isOwnerCreate(incoming());
-      allow update: if isValidExpense(incoming()) && isAdmin() && isAdminStatusUpdate();
+      allow update: if isValidExpense(incoming()) && ((isAdmin() && isAdminStatusUpdate()) || isOwnerResubmitUpdate());
       allow delete: if false;
     }
 
