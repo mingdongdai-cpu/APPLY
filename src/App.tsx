@@ -14,11 +14,13 @@ import {
   updateDoc, 
   doc, 
   setDoc,
+  writeBatch,
   serverTimestamp 
 } from 'firebase/firestore';
 import {
   onAuthStateChanged,
   createUserWithEmailAndPassword,
+  deleteUser,
   signInWithEmailAndPassword,
   signOut,
   updatePassword,
@@ -47,14 +49,6 @@ import {
   ExpenseStatus 
 } from './types.ts';
 
-interface UserDirectoryEntry {
-  username: string;
-  email: string;
-  role: UserRole;
-  fullName: string;
-  employeeId: string;
-}
-
 interface UserProfileDoc {
   uid: string;
   email: string;
@@ -66,46 +60,43 @@ interface UserProfileDoc {
 
 type AdminMenuView = 'pending' | 'history';
 
-const USER_DIRECTORY: UserDirectoryEntry[] = [
-  { 
-    username: 'Sonia', 
-    email: 'sonia@tiens.local',
-    role: 'employee' as const, 
-    fullName: 'KOUGBLENOU Abla Enyonam（出纳）', 
-    employeeId: 'TGO0000002' 
-  },
-  { 
-    username: 'Israel', 
-    email: 'israel@tiens.local',
-    role: 'employee' as const, 
-    fullName: 'D ALMEIDA AYITE ISRAEL（业务经理）', 
-    employeeId: 'TGO0000001' 
-  },
-  { 
-    username: 'Dave', 
-    email: 'dave@tiens.local',
-    role: 'admin' as const, 
-    fullName: '代明冬（国家经理）', 
-    employeeId: '023038' 
-  },
-  { 
-    username: 'Grace', 
-    email: 'grace@tiens.local',
-    role: 'employee' as const, 
-    fullName: '魏莉（财务经理）', 
-    employeeId: '022807' 
-  },
-];
+const ALLOWED_EMPLOYEE_IDS = new Set<string>([
+  '022807',
+  '023038',
+  'BEN0000014',
+  'TG0000001',
+  'BEN0000005',
+  'TG0000004',
+  'TG0000007',
+  'TG0000002'
+]);
 
-const USERNAME_TO_ACCOUNT = USER_DIRECTORY.reduce<Record<string, UserDirectoryEntry>>((acc, entry) => {
-  acc[entry.username.toLowerCase()] = entry;
-  return acc;
-}, {});
-
-const EMAIL_TO_ACCOUNT = USER_DIRECTORY.reduce<Record<string, UserDirectoryEntry>>((acc, entry) => {
-  acc[entry.email.toLowerCase()] = entry;
-  return acc;
-}, {});
+const BOOTSTRAP_PROFILES_BY_EMAIL: Record<string, Omit<UserProfileDoc, 'uid' | 'email'>> = {
+  'dave@tiens.local': {
+    username: 'dave',
+    fullName: '代明冬（国家经理）',
+    employeeId: '023038',
+    role: 'admin'
+  },
+  'grace@tiens.local': {
+    username: 'grace',
+    fullName: '魏莉（财务经理）',
+    employeeId: '022807',
+    role: 'employee'
+  },
+  'israel@tiens.local': {
+    username: 'israel',
+    fullName: 'D ALMEIDA AYITE ISRAEL（业务经理）',
+    employeeId: 'TG0000001',
+    role: 'employee'
+  },
+  'sonia@tiens.local': {
+    username: 'sonia',
+    fullName: 'KOUGBLENOU Abla Enyonam（出纳）',
+    employeeId: 'TG0000002',
+    role: 'employee'
+  }
+};
 
 const normalizeUsername = (value: string) => value.trim().toLowerCase();
 const usernameToEmail = (value: string) => `${normalizeUsername(value)}@tiens.local`;
@@ -224,24 +215,65 @@ export default function App() {
         }
       }
 
-      const legacyAccount = EMAIL_TO_ACCOUNT[firebaseUser.email.toLowerCase()];
-      if (!legacyAccount) {
+      const emailKey = firebaseUser.email.toLowerCase();
+      const bootstrapProfile = BOOTSTRAP_PROFILES_BY_EMAIL[emailKey];
+      if (!bootstrapProfile) {
         setCurrentUser(null);
-        setError('该账号未被授权 / Compte non autorisé');
+        setError('账号资料不存在，请联系管理员 / Profil introuvable, contactez l’administrateur');
         signOut(auth).catch((signOutError) => {
           console.error(signOutError);
         });
         return;
       }
 
-      setCurrentUser({
-        uid: firebaseUser.uid,
-        email: firebaseUser.email,
-        username: legacyAccount.username,
-        role: legacyAccount.role,
-        fullName: legacyAccount.fullName,
-        employeeId: legacyAccount.employeeId
-      });
+      try {
+        const profileDocRef = doc(db, 'users', firebaseUser.uid);
+        if (bootstrapProfile.role === 'employee') {
+          const employeeIdDocRef = doc(db, 'employeeIds', bootstrapProfile.employeeId);
+          const batch = writeBatch(db);
+          batch.set(profileDocRef, {
+            uid: firebaseUser.uid,
+            email: firebaseUser.email,
+            username: bootstrapProfile.username,
+            fullName: bootstrapProfile.fullName,
+            employeeId: bootstrapProfile.employeeId,
+            role: bootstrapProfile.role,
+            createdAt: serverTimestamp()
+          });
+          batch.set(employeeIdDocRef, {
+            employeeId: bootstrapProfile.employeeId,
+            uid: firebaseUser.uid,
+            createdAt: serverTimestamp()
+          });
+          await batch.commit();
+        } else {
+          await setDoc(profileDocRef, {
+            uid: firebaseUser.uid,
+            email: firebaseUser.email,
+            username: bootstrapProfile.username,
+            fullName: bootstrapProfile.fullName,
+            employeeId: bootstrapProfile.employeeId,
+            role: bootstrapProfile.role,
+            createdAt: serverTimestamp()
+          });
+        }
+
+        setCurrentUser({
+          uid: firebaseUser.uid,
+          email: firebaseUser.email,
+          username: bootstrapProfile.username,
+          role: bootstrapProfile.role,
+          fullName: bootstrapProfile.fullName,
+          employeeId: bootstrapProfile.employeeId
+        });
+      } catch (bootstrapErr) {
+        console.error('Profile bootstrap failed:', bootstrapErr);
+        setCurrentUser(null);
+        setError('账号初始化失败，请联系管理员 / Initialisation du profil échouée');
+        signOut(auth).catch((signOutError) => {
+          console.error(signOutError);
+        });
+      }
     });
 
     return () => unsubscribe();
@@ -384,9 +416,16 @@ export default function App() {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     const normalizedUsername = normalizeUsername(registerUsername);
+    const normalizedEmployeeId = registerEmployeeId.trim().toUpperCase();
 
-    if (!registerEmployeeId.trim() || !registerFullName.trim() || !normalizedUsername || !registerPassword || !registerConfirmPassword) {
+    if (!normalizedEmployeeId || !registerFullName.trim() || !normalizedUsername || !registerPassword || !registerConfirmPassword) {
       setRegisterError(lang === 'fr' ? 'Veuillez remplir tous les champs.' : '请填写完整信息。');
+      setRegisterSuccess('');
+      return;
+    }
+
+    if (!ALLOWED_EMPLOYEE_IDS.has(normalizedEmployeeId)) {
+      setRegisterError(lang === 'fr' ? 'ID employé non autorisé.' : '员工ID不在允许注册名单中。');
       setRegisterSuccess('');
       return;
     }
@@ -418,14 +457,33 @@ export default function App() {
         email,
         username: normalizedUsername,
         fullName: registerFullName.trim(),
-        employeeId: registerEmployeeId.trim(),
+        employeeId: normalizedEmployeeId,
         role: 'employee'
       };
 
-      await setDoc(doc(db, 'users', credential.user.uid), {
+      const userDocRef = doc(db, 'users', credential.user.uid);
+      const employeeIdDocRef = doc(db, 'employeeIds', normalizedEmployeeId);
+      const batch = writeBatch(db);
+
+      batch.set(userDocRef, {
         ...profile,
         createdAt: serverTimestamp()
       });
+      batch.set(employeeIdDocRef, {
+        employeeId: normalizedEmployeeId,
+        uid: credential.user.uid,
+        createdAt: serverTimestamp()
+      });
+
+      try {
+        await batch.commit();
+      } catch (writeErr) {
+        // Avoid leaving an auth-only account when profile/index creation fails.
+        await deleteUser(credential.user).catch((cleanupErr) => {
+          console.error('Failed to cleanup auth user after register failure:', cleanupErr);
+        });
+        throw writeErr;
+      }
 
       await signOut(auth);
       setRegisterError('');
@@ -440,7 +498,7 @@ export default function App() {
       } else if (code === 'auth/weak-password') {
         setRegisterError(lang === 'fr' ? 'Le mot de passe est trop faible.' : '密码强度太弱。');
       } else if (code === 'permission-denied' || code === 'PERMISSION_DENIED') {
-        setRegisterError(lang === 'fr' ? 'Permission refusée pour créer le profil utilisateur.' : '创建用户资料权限不足。');
+        setRegisterError(lang === 'fr' ? 'ID employé déjà utilisé ou non autorisé.' : '员工ID已被占用或不在允许名单中。');
       } else {
         setRegisterError(lang === 'fr' ? 'Échec de l’inscription.' : '注册失败。');
       }

@@ -5,10 +5,13 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function currentUserDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
     function isAdmin() {
-      return isSignedIn() && request.auth.token.email in [
-        'dave@tiens.local'
-      ];
+      return isSignedIn() &&
+             currentUserDoc().data.role == 'admin';
     }
 
     function isOwner(data) {
@@ -85,6 +88,31 @@ service cloud.firestore {
              data.role in ['employee', 'admin'];
     }
 
+    function isValidEmployeeIdIndex(data, employeeId) {
+      return data.employeeId is string &&
+             data.uid is string &&
+             data.employeeId == employeeId;
+    }
+
+    function isAllowedEmployeeId(employeeId) {
+      return employeeId in [
+        '022807',
+        '023038',
+        'BEN0000014',
+        'TG0000001',
+        'BEN0000005',
+        'TG0000004',
+        'TG0000007',
+        'TG0000002'
+      ];
+    }
+
+    function isAllowedAdminEmail(email) {
+      return email in [
+        'dave@tiens.local'
+      ];
+    }
+
     match /expenses/{expenseId} {
       allow read: if isSignedIn() && (isOwner(existing()) || isAdmin());
       allow create: if isValidExpense(incoming()) && isOwnerCreate(incoming());
@@ -99,7 +127,27 @@ service cloud.firestore {
                     isValidUserProfile(incoming()) &&
                     incoming().uid == request.auth.uid &&
                     incoming().email == request.auth.token.email &&
-                    incoming().role == 'employee';
+                    (
+                      (
+                        incoming().role == 'employee' &&
+                        isAllowedEmployeeId(incoming().employeeId) &&
+                        getAfter(/databases/$(database)/documents/employeeIds/$(incoming().employeeId)).data.uid == request.auth.uid
+                      ) ||
+                      (
+                        incoming().role == 'admin' &&
+                        isAllowedAdminEmail(incoming().email)
+                      )
+                    );
+      allow update, delete: if false;
+    }
+
+    match /employeeIds/{employeeId} {
+      allow read: if isAdmin();
+      allow create: if isSignedIn() &&
+                    isAllowedEmployeeId(employeeId) &&
+                    isValidEmployeeIdIndex(incoming(), employeeId) &&
+                    incoming().uid == request.auth.uid &&
+                    getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.employeeId == employeeId;
       allow update, delete: if false;
     }
 
