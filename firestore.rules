@@ -47,8 +47,19 @@ service cloud.firestore {
     }
 
     function isAdminStatusUpdate() {
-      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'adminRemarks']) &&
-             request.resource.data.status in ['pending', 'approved', 'rejected'];
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+               'status',
+               'adminRemarks',
+               'reviewedBy',
+               'reviewedByEmail',
+               'reviewedByName',
+               'reviewedAt'
+             ]) &&
+             request.resource.data.status in ['approved', 'rejected'] &&
+             request.resource.data.reviewedBy == request.auth.uid &&
+             request.resource.data.reviewedByEmail == request.auth.token.email &&
+             request.resource.data.reviewedByName == currentUserDoc().data.fullName &&
+             request.resource.data.reviewedAt == request.time;
     }
 
     function isOwnerResubmitUpdate() {

@@ -141,6 +141,23 @@ const sortExpensesByDateDesc = (left: ExpenseRequest, right: ExpenseRequest) => 
   return getExpenseCreatedAtSeconds(right) - getExpenseCreatedAtSeconds(left);
 };
 
+const isTimestampLike = (value: unknown): value is { toDate: () => Date } => {
+  if (!value || typeof value !== 'object' || !('toDate' in value)) return false;
+  return typeof (value as { toDate?: unknown }).toDate === 'function';
+};
+
+const formatReviewedAt = (value: ExpenseRequest['reviewedAt'], lang: Language) => {
+  if (!isTimestampLike(value)) return '';
+  return value.toDate().toLocaleString(lang === 'fr' ? 'fr-FR' : 'zh-CN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  });
+};
+
 const getAuthErrorMessage = (errorCode: string, lang: Language) => {
   if (lang === 'fr') {
     if (errorCode === 'auth/invalid-credential' || errorCode === 'auth/wrong-password' || errorCode === 'auth/user-not-found') {
@@ -1069,7 +1086,10 @@ function AdminDashboard({ currentUser, lang, view }: { currentUser: User, lang: 
   }, []);
 
   const pendingExpenses = useMemo(() => expenses.filter((expense) => expense.status === 'pending'), [expenses]);
-  const historyExpenses = useMemo(() => expenses.filter((expense) => expense.status !== 'pending'), [expenses]);
+  const historyExpenses = useMemo(
+    () => expenses.filter((expense) => expense.status !== 'pending' && expense.reviewedBy === currentUser.uid),
+    [expenses, currentUser.uid]
+  );
   const approvedCount = useMemo(() => historyExpenses.filter((expense) => expense.status === 'approved').length, [historyExpenses]);
   const rejectedCount = useMemo(() => historyExpenses.filter((expense) => expense.status === 'rejected').length, [historyExpenses]);
   const visibleExpenses = view === 'pending' ? pendingExpenses : historyExpenses;
@@ -1260,7 +1280,7 @@ function AdminDashboard({ currentUser, lang, view }: { currentUser: User, lang: 
         ) : (
           <div className="w-full grid gap-6 self-start">
             {visibleExpenses.map((expense) => (
-              <ExpenseCard key={expense.id} expense={expense} lang={lang} isAdmin />
+              <ExpenseCard key={expense.id} expense={expense} lang={lang} isAdmin adminUser={currentUser} />
             ))}
           </div>
         )}
@@ -1589,19 +1609,24 @@ interface ExpenseCardProps {
   expense: ExpenseRequest;
   lang: Language;
   isAdmin?: boolean;
+  adminUser?: User;
   isEmployee?: boolean;
   onEditResubmit?: (expense: ExpenseRequest) => void;
 }
 
-const ExpenseCard: React.FC<ExpenseCardProps> = ({ expense, lang, isAdmin, isEmployee, onEditResubmit }) => {
+const ExpenseCard: React.FC<ExpenseCardProps> = ({ expense, lang, isAdmin, adminUser, isEmployee, onEditResubmit }) => {
   const [expanded, setExpanded] = useState(false);
   const t = TRANSLATIONS[lang];
 
   const handleAction = async (newStatus: ExpenseStatus) => {
-    if (!expense.id) return;
+    if (!expense.id || !adminUser) return;
     try {
       await updateDoc(doc(db, 'expenses', expense.id), {
-        status: newStatus
+        status: newStatus,
+        reviewedBy: adminUser.uid,
+        reviewedByEmail: adminUser.email,
+        reviewedByName: adminUser.fullName,
+        reviewedAt: serverTimestamp()
       });
     } catch (err) {
       console.error(err);
@@ -1657,7 +1682,7 @@ const ExpenseCard: React.FC<ExpenseCardProps> = ({ expense, lang, isAdmin, isEmp
 
         <div className="flex items-center gap-10">
           <div className="text-right hidden sm:block">
-            <p className="font-mono font-semibold text-2xl text-white tracking-tight">{expense.amountCFA?.toLocaleString()} <span className="text-[11px] text-blue-300 ml-1">CFA</span></p>
+            <p className="font-mono font-semibold text-2xl text-white tracking-tight">{expense.amountCFA?.toLocaleString()} <span className="text-[11px] text-blue-300 ml-1">XOF</span></p>
             <p className="text-xs font-medium text-blue-300/70">${expense.amountUSD} USD</p>
           </div>
           <div className="p-3 rounded-full bg-white/5 group-hover:bg-white/10 transition-colors">
@@ -1823,6 +1848,18 @@ const ExpenseCard: React.FC<ExpenseCardProps> = ({ expense, lang, isAdmin, isEmp
                   </div>
                   <div className="text-xs font-mono font-black opacity-40 select-all p-2 bg-black/20 rounded border border-white/5">
                     ID_TOKEN_{expense.id?.slice(0, 12).toUpperCase()}
+                  </div>
+                </div>
+              )}
+
+              {isAdmin && expense.status !== 'pending' && (
+                <div className="mt-4 grid gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+                  <div className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-300">
+                    {lang === 'fr' ? 'Audit traité par' : '审核处理人'}
+                  </div>
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-sm font-semibold text-white">
+                    <span>{expense.reviewedByName || expense.reviewedByEmail || '-'}</span>
+                    <span className="text-dark-text-muted">{formatReviewedAt(expense.reviewedAt, lang) || '-'}</span>
                   </div>
                 </div>
               )}

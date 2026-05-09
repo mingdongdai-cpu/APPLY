@@ -37,6 +37,10 @@ export interface ExpenseRequest {
   remarks?: string;
   status: ExpenseStatus;
   createdAt: Timestamp | FieldValue;
+  reviewedBy?: string;
+  reviewedByEmail?: string;
+  reviewedByName?: string;
+  reviewedAt?: Timestamp | FieldValue;
 }
 
 export type Language = 'fr' | 'zh';
